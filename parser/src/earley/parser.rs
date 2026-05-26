@@ -1266,24 +1266,45 @@ impl ParserState {
                 }
             } else {
                 if bidx == 0 && self.bytes[applied_idx] == TokTrie::SPECIAL_TOKEN_MARKER {
-                    if let Some(tid) = self.tok_env.tok_trie().token_id_at_bytes(tok_bytes) {
-                        if let Some((len, tid2)) =
-                            parse_numeric_token(&self.bytes[applied_idx + 1..])
-                        {
-                            if tid == tid2 {
-                                let tokidx = self.token_idx.try_into().unwrap();
-                                for _ in 0..len + 1 {
-                                    self.byte_to_token_idx.push(tokidx);
-                                }
-                                break;
+                    if let Some((len, tid2)) =
+                        parse_numeric_token(&self.bytes[applied_idx + 1..])
+                    {
+                        // Direct tok_id match avoids the canonical-bytes
+                        // round-trip, which fails in tokenizers where
+                        // distinct ids decode to the same bytes (e.g. Gemma
+                        // BPE). Round-trip check kept as a secondary path.
+                        let canonical_match = self
+                            .tok_env
+                            .tok_trie()
+                            .token_id_at_bytes(tok_bytes)
+                            == Some(tid2);
+                        if tok_id == tid2 || canonical_match {
+                            let tokidx = self.token_idx.try_into().unwrap();
+                            for _ in 0..len + 1 {
+                                self.byte_to_token_idx.push(tokidx);
                             }
+                            break;
                         }
                     }
                 }
                 if self.bytes[applied_idx] != b {
+                    let pinned_info = if self.bytes[applied_idx]
+                        == TokTrie::SPECIAL_TOKEN_MARKER
+                    {
+                        match parse_numeric_token(&self.bytes[applied_idx + 1..]) {
+                            Some((_, tid)) => format!(" (chain pins tid={tid})"),
+                            None => String::new(),
+                        }
+                    } else {
+                        String::new()
+                    };
                     bail!(
-                        "token {:?} doesn't satisfy the grammar; forced bytes: got {:?}; applying {:?}",
+                        "token {:?} (tok_id={}, bidx={}){} doesn't satisfy the grammar; \
+                         forced bytes: got {:?}; applying {:?}",
                         String::from_utf8_lossy(tok_bytes),
+                        tok_id,
+                        bidx,
+                        pinned_info,
                         self.bytes[applied_idx] as char,
                         b as char,
                     );
