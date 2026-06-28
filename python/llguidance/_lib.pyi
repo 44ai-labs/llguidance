@@ -376,6 +376,21 @@ class LLMatcher:
         Compute and return the fast-forward tokens available in the current state.
         """
 
+    def is_prefill_region(self) -> bool:
+        """
+        Whether the next token is a decision of a `[prefill]`-annotated rule, after
+        which a decision-independent forced span follows. Used by the engine to gate
+        the jd_guaranteed_prefill pre-schedule per step.
+        """
+
+    def compute_prefill_ff_tokens(self) -> List[TokenId]:
+        """
+        At a `[prefill]` decision, the decision-independent forced span S that
+        follows any allowed decision token (computed on a throwaway clone; the live
+        matcher is not advanced). Lets the engine pre-schedule [D, S] before the
+        decision D is sampled. Empty when not at a prefill decision.
+        """
+
     def compute_ff_bytes(self) -> bytes:
         """
         Compute and return the forced bytes available in the current state.

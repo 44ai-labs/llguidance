@@ -55,6 +55,11 @@ pub struct SymbolProps {
     pub capture_name: Option<String>,
     pub stop_capture_name: Option<String>,
     pub temperature: f32,
+    /// `[prefill]` pre-schedulable-decision region: the next token is a decision
+    /// after which a decision-independent forced span follows, so the engine can
+    /// pre-schedule that span before the decision is sampled (the engine reads this
+    /// per state). See `ParserState::is_prefill_region`.
+    pub prefill_region: bool,
     pub grammar_id: LexemeClass,
     pub is_start: bool,
     pub parametric: bool,
@@ -67,6 +72,7 @@ impl Default for SymbolProps {
             capture_name: None,
             stop_capture_name: None,
             temperature: 0.0,
+            prefill_region: false,
             is_start: false,
             grammar_id: LexemeClass::ROOT,
             parametric: false,
@@ -81,6 +87,7 @@ impl SymbolProps {
             || self.capture_name.is_some()
             || self.stop_capture_name.is_some()
             || self.is_start
+            || self.prefill_region
     }
 
     // this is used when a rule like 'self -> [self.for_wrapper()]` is added
@@ -91,6 +98,7 @@ impl SymbolProps {
             capture_name: None,
             stop_capture_name: None,
             temperature: self.temperature,
+            prefill_region: self.prefill_region,
             grammar_id: self.grammar_id,
             is_start: false,
             parametric: false,
@@ -123,6 +131,9 @@ impl Display for SymbolProps {
         }
         if self.temperature != 0.0 {
             write!(f, " temp={:.2}", self.temperature)?;
+        }
+        if self.prefill_region {
+            write!(f, " prefill")?;
         }
         Ok(())
     }
@@ -568,6 +579,9 @@ impl Grammar {
         }
         if let Some(capture_name) = props.capture_name {
             sym.props.capture_name = Some(capture_name);
+        }
+        if props.prefill_region {
+            sym.props.prefill_region = true;
         }
     }
 
