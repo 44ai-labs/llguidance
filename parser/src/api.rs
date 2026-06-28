@@ -123,6 +123,9 @@ pub struct NodeProps {
     pub max_tokens: Option<usize>,
     pub name: Option<String>,
     pub capture_name: Option<String>,
+    /// `[prefill]` pre-schedulable-decision region marker.
+    #[serde(default)]
+    pub prefill_region: bool,
 }
 
 #[derive(Clone)]

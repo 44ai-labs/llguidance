@@ -41,6 +41,8 @@ pub struct Rule {
     pub suffix: Option<Value>,
     pub max_tokens: Option<usize>,
     pub temperature: Option<f32>,
+    /// `[prefill]` — mark this rule as a pre-schedulable decision region.
+    pub prefill_region: bool,
     pub capture_name: Option<String>,
     pub stop_capture_name: Option<String>,
 }

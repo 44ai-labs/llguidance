@@ -141,6 +141,7 @@ impl Parser {
             stop: None,
             max_tokens: None,
             temperature: None,
+            prefill_region: false,
             capture_name: None,
             stop_capture_name: None,
         };
@@ -205,6 +206,9 @@ impl Parser {
                     if !rule.is_lazy() {
                         rule.suffix = Some(Value::LiteralRegex("".to_string(), "".to_string()));
                     }
+                }
+                "prefill" => {
+                    rule.prefill_region = true;
                 }
                 _ => {
                     self.expect_token(Token::Equals)?;

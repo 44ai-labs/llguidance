@@ -142,6 +142,42 @@ impl Matcher {
             .unwrap_or_else(|_| vec![])
     }
 
+    /// Pre-schedulable-decision region signal; see `ParserState::is_prefill_region`.
+    /// Returns `false` in the error state.
+    pub fn is_prefill_region(&self) -> bool {
+        match &self.0 {
+            MatcherState::Normal(inner) => inner.parser.is_prefill_region(),
+            MatcherState::Error(_) => false,
+        }
+    }
+
+    /// At a `[prefill]` decision state, return the decision-independent forced span
+    /// S that follows ANY allowed decision token, so the engine can pre-schedule the
+    /// chunk `[D, S]` before the decision D is sampled. Walks a throwaway clone:
+    /// accept one allowed decision token, then `compute_ff_tokens()` — the live
+    /// matcher is never mutated. Returns [] when not in a prefill region, when no
+    /// token is allowed, on a clone error, or for non-canonical tokenizers (same as
+    /// `compute_ff_tokens`). The grammar author asserts decision-independence; the
+    /// engine still verifies S against the actual post-decision ff span and falls
+    /// back to the discard-redo on mismatch, so a wrong `[prefill]` annotation costs
+    /// performance (a wasted pre-schedule), never correctness.
+    pub fn compute_prefill_ff_tokens(&self) -> Vec<TokenId> {
+        if !self.is_prefill_region() {
+            return vec![];
+        }
+        let mut clone = self.deep_clone();
+        let Ok(mask) = clone.compute_mask() else {
+            return vec![];
+        };
+        let Some(decision_tok) = mask.first_bit_set() else {
+            return vec![];
+        };
+        if clone.consume_token(decision_tok as TokenId).is_err() {
+            return vec![];
+        }
+        clone.compute_ff_tokens()
+    }
+
     pub fn consume_ff_tokens(&mut self) -> Vec<TokenId> {
         let toks = self.compute_ff_tokens();
         if !toks.is_empty() {

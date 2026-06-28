@@ -1008,6 +1008,35 @@ impl ParserState {
         }
     }
 
+    /// Pre-schedulable-decision signal: is the next token a direct element of a
+    /// rule annotated `[prefill]`? Mirrors the `[mtp]` region scan: walk the current
+    /// Earley row's in-progress items and check each item's rule LHS for
+    /// `prefill_region`. Items whose dot is at the end (completed; the dotted symbol
+    /// is NULL) are skipped — their body is already parsed, so the next token is no
+    /// longer inside that rule. Because an ancestor rule's item lives in its start
+    /// row (not the current row), `[prefill]` is active only while the next token is
+    /// a DIRECT element of the marked rule's body, so mark the innermost decision
+    /// rule. The decision-independent forced span S that follows is then discovered
+    /// with `Matcher::compute_prefill_ff_tokens` (clone, accept one allowed decision
+    /// token, `compute_ff_tokens`) — the count/content comes from the grammar, not
+    /// from this flag.
+    pub fn is_prefill_region(&self) -> bool {
+        for pos in self.after_dots() {
+            if self.grammar.sym_idx_dot(pos) == CSymIdx::NULL {
+                continue;
+            }
+            if self
+                .grammar
+                .sym_data(self.grammar.sym_idx_lhs(pos))
+                .props
+                .prefill_region
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     pub fn rollback(&mut self, n_bytes: usize) -> Result<()> {
         debug!("rollback: {} bytes", n_bytes);
         ensure!(self.parser_error.is_none(), "rollback: parser error");
@@ -2922,6 +2951,10 @@ impl Parser {
 
     pub fn temperature(&self) -> Option<f32> {
         self.state.temperature()
+    }
+
+    pub fn is_prefill_region(&self) -> bool {
+        self.state.is_prefill_region()
     }
 
     pub fn deep_clone(&self) -> Self {

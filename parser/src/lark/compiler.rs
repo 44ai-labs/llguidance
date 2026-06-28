@@ -505,11 +505,28 @@ impl Compiler {
         let props = NodeProps {
             max_tokens: rule.max_tokens,
             capture_name: rule.capture_name.clone(),
+            prefill_region: rule.prefill_region,
             ..Default::default()
         };
 
         if rule.stop.is_some() && rule.suffix.is_some() {
             bail!("stop= and suffix= cannot be used together");
+        }
+
+        // `[prefill]` marks a pre-schedulable decision region; like `[mtp]` it is
+        // scoped to plain non-terminal rules (it rides through do_expansions +
+        // join_props onto a wrapper symbol). Combining it with the terminal/
+        // subgrammar annotation paths (stop=/suffix=/temperature=/max_tokens=) is
+        // rejected so the flag can't be silently dropped.
+        if rule.prefill_region
+            && (rule.stop_like().is_some()
+                || rule.temperature.is_some()
+                || rule.max_tokens.is_some())
+        {
+            bail!(
+                "[prefill] is only supported on plain non-terminal rules \
+                (not combined with stop=/suffix=/temperature=/max_tokens=)"
+            );
         }
 
         if rule.is_parametric && rule.stop_like().is_some() {
@@ -609,8 +626,12 @@ impl Compiler {
                         ..Default::default()
                     },
                 )
-            } else if rule.capture_name.is_some() || (inner.is_parametric() && !rule.is_parametric)
+            } else if rule.capture_name.is_some()
+                || rule.prefill_region
+                || (inner.is_parametric() && !rule.is_parametric)
             {
+                // prefill_region makes `props != NodeProps::default()`, so join_props
+                // builds a wrapper symbol carrying the flag instead of collapsing.
                 self.builder.join_props(&[inner], props)
             } else {
                 inner

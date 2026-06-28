@@ -885,6 +885,11 @@ impl TokenParser {
         }
     }
 
+    /// Pre-schedulable-decision region signal; see `ParserState::is_prefill_region`.
+    pub fn is_prefill_region(&self) -> bool {
+        self.parser.is_prefill_region()
+    }
+
     /// Check if there are any tokens to fast-forward, forced by the current
     /// parser state.
     pub fn compute_ff_tokens(&mut self) -> Vec<TokenId> {

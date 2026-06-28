@@ -542,6 +542,21 @@ impl LLMatcher {
         self.inner.compute_ff_tokens()
     }
 
+    /// Is the next token a decision of a `[prefill]`-annotated rule (after which a
+    /// decision-independent forced span follows)? The engine uses this to gate the
+    /// jd_guaranteed_prefill pre-schedule per step.
+    fn is_prefill_region(&self) -> bool {
+        self.inner.is_prefill_region()
+    }
+
+    /// The decision-independent forced span S after a `[prefill]` decision, computed
+    /// on a throwaway clone (accept one allowed decision token, then ff). Lets the
+    /// engine pre-schedule `[D, S]` before D is sampled. [] when not at a prefill
+    /// decision (see `Matcher::compute_prefill_ff_tokens`).
+    fn compute_prefill_ff_tokens(&self) -> Vec<TokenId> {
+        self.inner.compute_prefill_ff_tokens()
+    }
+
     fn compute_ff_bytes(&mut self) -> Cow<'_, [u8]> {
         let bytes = self.inner.compute_ff_bytes();
         Cow::Owned(bytes)
